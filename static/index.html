@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Soil Grain Size Predictor</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 650px; margin: 50px auto; text-align: center; }
+        #result { margin-top: 20px; text-align: left; }
+        img { max-width: 300px; margin-top: 15px; border: 1px solid #ccc; }
+        button { padding: 8px 16px; margin-left: 10px; cursor: pointer; }
+        #chart-container { margin-top: 30px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: center; }
+        th { background: #f4f4f4; }
+    </style>
+</head>
+<body>
+    <h1>🪨 Soil Grain Size Predictor</h1>
+    <p>Upload a soil surface photo to predict its cumulative grain size distribution.</p>
+
+    <input type="file" id="imageInput" accept="image/*">
+    <button onclick="predict()">Predict</button>
+
+    <div id="preview"></div>
+    <div id="result"></div>
+    <div id="chart-container">
+        <canvas id="chart" width="600" height="350"></canvas>
+    </div>
+
+    <script>
+        const input = document.getElementById('imageInput');
+        let chartInstance = null;
+
+        input.onchange = () => {
+            const file = input.files[0];
+            if (file) {
+                document.getElementById('preview').innerHTML =
+                    `<img src="${URL.createObjectURL(file)}">`;
+            }
+        };
+
+        async function predict() {
+            const file = input.files[0];
+            if (!file) { alert("Image select pannunga!"); return; }
+            const formData = new FormData();
+            formData.append('file', file);
+
+            document.getElementById('result').innerHTML = "<p>Predicting...</p>";
+
+            try {
+                const res = await fetch('/predict', { method: 'POST', body: formData });
+                if (!res.ok) throw new Error("Prediction failed");
+                const data = await res.json();
+
+                // Table build pannunga
+                let html = '<h3>Cumulative Grain Size Distribution</h3>';
+                html += '<table><tr><th>Diameter (mm)</th><th>Cumulative %</th></tr>';
+                for (const item of data.grain_distribution) {
+                    html += `<tr><td>${item.diameter_mm}</td><td>${item.percent}%</td></tr>`;
+                }
+                html += '</table>';
+                document.getElementById('result').innerHTML = html;
+
+                // Chart render pannunga
+                const labels = data.grain_distribution.map(d => d.diameter_mm);
+                const values = data.grain_distribution.map(d => d.percent);
+
+                if (chartInstance) chartInstance.destroy();
+                const ctx = document.getElementById('chart').getContext('2d');
+                chartInstance = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Cumulative Mass Fraction (%)',
+                            data: values,
+                            borderColor: '#2563eb',
+                            backgroundColor: 'rgba(37,99,235,0.15)',
+                            fill: true,
+                            tension: 0.3,
+                            pointRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        scales: {
+                            x: { title: { display: true, text: 'Grain Diameter (mm)' } },
+                            y: { title: { display: true, text: 'Cumulative %' }, min: 0, max: 100 }
+                        }
+                    }
+                });
+
+            } catch (err) {
+                document.getElementById('result').innerHTML = `<p style="color:red;">Error: ${err.message}</p>`;
+            }
+        }
+    </script>
+</body>
+</html>
