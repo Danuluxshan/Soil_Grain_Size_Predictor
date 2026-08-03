@@ -1,99 +1,433 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Soil Grain Size Predictor</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
-    <style>
-        body { font-family: Arial, sans-serif; max-width: 650px; margin: 50px auto; text-align: center; }
-        #result { margin-top: 20px; text-align: left; }
-        img { max-width: 300px; margin-top: 15px; border: 1px solid #ccc; }
-        button { padding: 8px 16px; margin-left: 10px; cursor: pointer; }
-        #chart-container { margin-top: 30px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-        th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: center; }
-        th { background: #f4f4f4; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Soil Grain Size Predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:            #f7f6f2;
+    --bg-alt:        #efece4;
+    --panel:         #ffffff;
+    --panel-raised:  #fbf9f4;
+    --line:          #e3dfd3;
+    --grid-line:     #ece8de;
+    --ink:           #221f1a;
+    --ink-dim:       #6c675a;
+    --ink-faint:     #a39d8c;
+    --accent:        #b2481f;
+    --accent-soft:   rgba(178,72,31,0.09);
+    --accent-ink:    #fdf8f3;
+    --teal:          #2b6e73;
+    --teal-soft:     rgba(43,110,115,0.09);
+    --moss:          #4c7a4e;
+    --moss-soft:     rgba(76,122,78,0.10);
+    --brick:         #ad3b2f;
+    --brick-soft:    rgba(173,59,47,0.09);
+    --radius:        3px;
+    --font-display:  'Space Grotesk', sans-serif;
+    --font-body:     'Inter', sans-serif;
+    --font-mono:     'IBM Plex Mono', monospace;
+  }
+
+  *{ box-sizing: border-box; }
+  html{ scroll-behavior: smooth; }
+
+  body{
+    margin:0;
+    background:
+      repeating-linear-gradient(90deg, var(--grid-line) 0 1px, transparent 1px 34px),
+      repeating-linear-gradient(90deg, var(--grid-line) 0 1px, transparent 1px 8px),
+      repeating-linear-gradient(0deg, var(--grid-line) 0 1px, transparent 1px 34px),
+      var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a{ color: var(--accent); }
+  ::selection{ background: var(--accent-soft); color: var(--ink); }
+  :focus-visible{ outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .wrap{ max-width: 880px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- Header ---------- */
+  header{ padding: 56px 0 40px; border-bottom: 1px solid var(--line); }
+  .eyebrow{
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 18px;
+  }
+  .eyebrow::before{
+    content: ""; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--moss); box-shadow: 0 0 0 3px var(--moss-soft);
+  }
+  h1{
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(32px, 5vw, 46px);
+    line-height: 1.08;
+    margin: 0 0 14px;
+    letter-spacing: -0.01em;
+  }
+  h1 span{ color: var(--accent); }
+  .lede{
+    color: var(--ink-dim);
+    font-size: 16.5px;
+    max-width: 60ch;
+    margin: 0;
+  }
+  .lede b{ color: var(--ink); font-weight: 600; }
+
+  .scale-strip{
+    display:flex; align-items:center; gap:2px;
+    margin-top: 28px; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-faint);
+  }
+  .scale-strip .tick{ flex:1; text-align:center; border-top: 1px solid var(--line); padding-top:6px; }
+  .scale-strip .tick.hl{ color: var(--accent); border-top-color: var(--accent); }
+
+  /* ---------- Section shell ---------- */
+  section{ padding: 44px 0; }
+  .section-head{ display:flex; align-items:baseline; gap:14px; margin-bottom: 22px; }
+  .section-num{ font-family: var(--font-mono); font-size: 12px; color: var(--ink-faint); }
+  .section-title{ font-family: var(--font-display); font-weight: 600; font-size: 20px; margin:0; }
+  .section-sub{ color: var(--ink-dim); font-size: 13.5px; margin: 2px 0 0; }
+
+  /* ---------- Specimen tray upload ---------- */
+  .tray{
+    position: relative;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 36px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 28px;
+    align-items: center;
+    box-shadow: 0 1px 3px rgba(34,31,26,0.05), 0 8px 24px rgba(34,31,26,0.04);
+    transition: border-color .2s ease, background .2s ease;
+  }
+  .tray.drag{ border-color: var(--accent); background: var(--panel-raised); }
+  .tray .bracket{ position:absolute; width:16px; height:16px; border: 2px solid var(--accent); opacity:.6; }
+  .tray .bracket.tl{ top:-1px; left:-1px; border-right:none; border-bottom:none; }
+  .tray .bracket.tr{ top:-1px; right:-1px; border-left:none; border-bottom:none; }
+  .tray .bracket.bl{ bottom:-1px; left:-1px; border-right:none; border-top:none; }
+  .tray .bracket.br{ bottom:-1px; right:-1px; border-left:none; border-top:none; }
+
+  .tray-drop{ cursor:pointer; }
+  .tray-drop-label{ font-family: var(--font-display); font-weight:600; font-size:16px; margin:0 0 6px; }
+  .tray-drop-hint{ color: var(--ink-dim); font-size: 13px; margin:0; }
+  .tray-drop-hint code{ font-family: var(--font-mono); color: var(--accent); background:none; }
+  input[type=file]{ display:none; }
+
+  .tray-preview{
+    width: 128px; height: 128px;
+    border: 1px dashed var(--line);
+    border-radius: var(--radius);
+    background: var(--bg-alt);
+    display:flex; align-items:center; justify-content:center;
+    overflow:hidden;
+    flex-shrink:0;
+  }
+  .tray-preview img{ width:100%; height:100%; object-fit:cover; display:none; }
+  .tray-preview .ph{ font-family: var(--font-mono); font-size: 10px; color: var(--ink-faint); text-align:center; padding: 8px; }
+
+  .btn{
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: none;
+    padding: 13px 22px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    display:inline-flex; align-items:center; gap:10px;
+    transition: transform .12s ease, box-shadow .12s ease, opacity .12s ease;
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .btn:hover:not(:disabled){ box-shadow: 0 0 0 3px var(--accent-soft); }
+  .btn:active:not(:disabled){ transform: translateY(1px); }
+  .btn:disabled{ opacity:.45; cursor:not-allowed; }
+  .btn .spinner{
+    width:13px; height:13px; border-radius:50%;
+    border: 2px solid rgba(27,24,21,.35); border-top-color: var(--accent-ink);
+    animation: spin .7s linear infinite; display:none;
+  }
+  .btn.loading .spinner{ display:inline-block; }
+  .btn.loading .btn-text::after{ content: "Analysing\2026"; }
+  .btn.loading .btn-text{ font-size:0; }
+  .btn.loading .btn-text::after{ font-size:13px; }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+
+  .status-msg{
+    font-family: var(--font-mono); font-size: 12.5px; color: var(--brick);
+    margin-top: 14px; display:none;
+  }
+  .status-msg.show{ display:block; }
+
+  /* ---------- Results ---------- */
+  #results{ display:none; }
+  #results.show{ display:block; animation: rise .35s ease; }
+  @keyframes rise{ from{ opacity:0; transform: translateY(8px); } to{ opacity:1; transform:none; } }
+
+  .results-grid{
+    display:grid; grid-template-columns: 1.3fr 1fr; gap: 22px;
+  }
+  @media (max-width: 720px){ .results-grid{ grid-template-columns: 1fr; } }
+
+  .panel{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px;
+    box-shadow: 0 1px 3px rgba(34,31,26,0.05), 0 8px 24px rgba(34,31,26,0.04);
+  }
+  .panel-label{
+    font-family: var(--font-mono); font-size: 11px; letter-spacing:.1em; text-transform:uppercase;
+    color: var(--ink-faint); margin: 0 0 14px;
+  }
+  .chart-wrap{ height: 240px; }
+
+  table{ width:100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 12.5px; }
+  th{ text-align:left; color: var(--ink-faint); font-weight:500; padding: 6px 4px; border-bottom: 1px solid var(--line); font-size:11px; text-transform:uppercase; letter-spacing:.05em; }
+  td{ padding: 6px 4px; border-bottom: 1px solid var(--grid-line); }
+  td.num{ text-align:right; color: var(--accent); }
+
+  /* ---------- Grad-CAM panel ---------- */
+  .gradcam-panel{ margin-top: 22px; }
+  .gradcam-grid{ display:grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 620px){ .gradcam-grid{ grid-template-columns: 1fr; } }
+  .gradcam-figure{ margin:0; }
+  .gradcam-figure img{ width:100%; display:block; border-radius: var(--radius); border: 1px solid var(--line); }
+  .gradcam-figure figcaption{ font-family: var(--font-mono); font-size: 11px; color: var(--ink-faint); margin-top:8px; text-align:center; }
+  .gradcam-note{ color: var(--ink-dim); font-size: 13px; margin: 16px 0 0; }
+  .gradcam-note b{ color: var(--moss); font-weight:600; }
+
+  /* ---------- Footer ---------- */
+  footer{ border-top: 1px solid var(--line); padding: 30px 0 60px; }
+  .stack{ display:flex; flex-wrap:wrap; gap: 10px 22px; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-faint); }
+  .stack span::before{ content: "\2192"; color: var(--accent); margin-right:6px; }
+</style>
 </head>
 <body>
-    <h1>🪨 Soil Grain Size Predictor</h1>
-    <p>Upload a soil surface photo to predict its cumulative grain size distribution.</p>
 
-    <input type="file" id="imageInput" accept="image/*">
-    <button onclick="predict()">Predict</button>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Computational Intelligence &middot; CIS 6005</div>
+    <h1>Read a soil's <span>grain-size curve</span><br>from a single photograph.</h1>
+    <p class="lede">
+      A CNN trained on close-range soil imagery predicts the full cumulative particle-size
+      distribution &mdash; from <b>0.002&nbsp;mm clay</b> to <b>200&nbsp;mm cobbles</b> &mdash;
+      in place of a multi-day sieve and hydrometer analysis.
+    </p>
+    <div class="scale-strip">
+      <div class="tick">0.002</div><div class="tick">0.0063</div><div class="tick">0.02</div>
+      <div class="tick">0.063</div><div class="tick">0.2</div><div class="tick hl">0.63</div>
+      <div class="tick">2</div><div class="tick">6.3</div><div class="tick">20</div>
+      <div class="tick">63</div><div class="tick">200&nbsp;mm</div>
+    </div>
+  </header>
 
-    <div id="preview"></div>
-    <div id="result"></div>
-    <div id="chart-container">
-        <canvas id="chart" width="600" height="350"></canvas>
+  <section>
+    <div class="section-head">
+      <span class="section-num">01</span>
+      <div>
+        <p class="section-title">Load a specimen</p>
+        <p class="section-sub">A close-range, well-lit photo of the soil surface works best.</p>
+      </div>
     </div>
 
-    <script>
-        const input = document.getElementById('imageInput');
-        let chartInstance = null;
+    <div class="tray" id="tray">
+      <span class="bracket tl"></span><span class="bracket tr"></span>
+      <span class="bracket bl"></span><span class="bracket br"></span>
 
-        input.onchange = () => {
-            const file = input.files[0];
-            if (file) {
-                document.getElementById('preview').innerHTML =
-                    `<img src="${URL.createObjectURL(file)}">`;
-            }
-        };
+      <div class="tray-drop" id="trayDrop">
+        <p class="tray-drop-label">Drop a photo here, or click to browse</p>
+        <p class="tray-drop-hint">JPG or PNG &middot; single surface photo &middot; endpoint <code>/predict</code></p>
+        <input type="file" id="fileInput" accept="image/*">
+      </div>
 
-        async function predict() {
-            const file = input.files[0];
-            if (!file) { alert("Image select pannunga!"); return; }
-            const formData = new FormData();
-            formData.append('file', file);
+      <div class="tray-preview" id="trayPreview">
+        <img id="previewImg" alt="">
+        <span class="ph" id="previewPh">No sample loaded</span>
+      </div>
 
-            document.getElementById('result').innerHTML = "<p>Predicting...</p>";
+      <button class="btn" id="predictBtn" disabled>
+        <span class="spinner"></span>
+        <span class="btn-text">Analyse Sample</span>
+      </button>
+      <p class="status-msg" id="statusMsg"></p>
+    </div>
+  </section>
 
-            try {
-                const res = await fetch('/predict', { method: 'POST', body: formData });
-                if (!res.ok) throw new Error("Prediction failed");
-                const data = await res.json();
+  <section id="results">
+    <div class="section-head">
+      <span class="section-num">02</span>
+      <div>
+        <p class="section-title">Predicted distribution</p>
+        <p class="section-sub">Cumulative percentage passing at 11 fixed grain diameters.</p>
+      </div>
+    </div>
 
-                // Table build pannunga
-                let html = '<h3>Cumulative Grain Size Distribution</h3>';
-                html += '<table><tr><th>Diameter (mm)</th><th>Cumulative %</th></tr>';
-                for (const item of data.grain_distribution) {
-                    html += `<tr><td>${item.diameter_mm}</td><td>${item.percent}%</td></tr>`;
-                }
-                html += '</table>';
-                document.getElementById('result').innerHTML = html;
+    <div class="results-grid">
+      <div class="panel">
+        <p class="panel-label">Cumulative curve</p>
+        <div class="chart-wrap"><canvas id="curveChart"></canvas></div>
+      </div>
+      <div class="panel">
+        <p class="panel-label">Readout</p>
+        <table>
+          <thead><tr><th>Diameter (mm)</th><th style="text-align:right">Passing</th></tr></thead>
+          <tbody id="resultsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
 
-                // Chart render pannunga
-                const labels = data.grain_distribution.map(d => d.diameter_mm);
-                const values = data.grain_distribution.map(d => d.percent);
+    <div class="panel gradcam-panel">
+      <p class="panel-label">Model attention &middot; Grad-CAM</p>
+      <div class="gradcam-grid">
+        <figure class="gradcam-figure">
+          <img id="gradcamOriginal" alt="Uploaded soil sample">
+          <figcaption>Input photograph</figcaption>
+        </figure>
+        <figure class="gradcam-figure">
+          <img id="gradcamOverlay" alt="Grad-CAM attention heatmap">
+          <figcaption>Attention heatmap</figcaption>
+        </figure>
+      </div>
+      <p class="gradcam-note">
+        <b>Warmer regions</b> are the pixels most responsible for this prediction. A
+        physically meaningful model attends to particle clusters and texture &mdash; not
+        background or tray edges.
+      </p>
+    </div>
+  </section>
 
-                if (chartInstance) chartInstance.destroy();
-                const ctx = document.getElementById('chart').getContext('2d');
-                chartInstance = new Chart(ctx, {
-                    type: 'line',
-                    data: {
-                        labels: labels,
-                        datasets: [{
-                            label: 'Cumulative Mass Fraction (%)',
-                            data: values,
-                            borderColor: '#2563eb',
-                            backgroundColor: 'rgba(37,99,235,0.15)',
-                            fill: true,
-                            tension: 0.3,
-                            pointRadius: 4
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        scales: {
-                            x: { title: { display: true, text: 'Grain Diameter (mm)' } },
-                            y: { title: { display: true, text: 'Cumulative %' }, min: 0, max: 100 }
-                        }
-                    }
-                });
+  <footer>
+    <div class="stack">
+      <span>EfficientNet-B0 (frozen backbone)</span>
+      <span>PyTorch</span>
+      <span>FastAPI</span>
+      <span>Grad-CAM explainability</span>
+      <span>Kaggle-validated, EMD 93.31</span>
+    </div>
+  </footer>
+</div>
 
-            } catch (err) {
-                document.getElementById('result').innerHTML = `<p style="color:red;">Error: ${err.message}</p>`;
-            }
+<script>
+  const tray = document.getElementById('tray');
+  const trayDrop = document.getElementById('trayDrop');
+  const fileInput = document.getElementById('fileInput');
+  const previewImg = document.getElementById('previewImg');
+  const previewPh = document.getElementById('previewPh');
+  const predictBtn = document.getElementById('predictBtn');
+  const statusMsg = document.getElementById('statusMsg');
+  const resultsSection = document.getElementById('results');
+  const resultsTableBody = document.getElementById('resultsTableBody');
+  const gradcamOriginal = document.getElementById('gradcamOriginal');
+  const gradcamOverlay = document.getElementById('gradcamOverlay');
+
+  let selectedFile = null;
+  let chartInstance = null;
+
+  function setFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    selectedFile = file;
+    const url = URL.createObjectURL(file);
+    previewImg.src = url;
+    previewImg.style.display = 'block';
+    previewPh.style.display = 'none';
+    predictBtn.disabled = false;
+    statusMsg.classList.remove('show');
+  }
+
+  trayDrop.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', (e) => setFile(e.target.files[0]));
+
+  ['dragenter', 'dragover'].forEach(evt =>
+    tray.addEventListener(evt, (e) => { e.preventDefault(); tray.classList.add('drag'); })
+  );
+  ['dragleave', 'drop'].forEach(evt =>
+    tray.addEventListener(evt, (e) => { e.preventDefault(); tray.classList.remove('drag'); })
+  );
+  tray.addEventListener('drop', (e) => setFile(e.dataTransfer.files[0]));
+
+  predictBtn.addEventListener('click', async () => {
+    if (!selectedFile) return;
+    predictBtn.disabled = true;
+    predictBtn.classList.add('loading');
+    statusMsg.classList.remove('show');
+
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+
+    try {
+      const res = await fetch('/predict', { method: 'POST', body: formData });
+      if (!res.ok) throw new Error(`Server responded ${res.status}`);
+      const data = await res.json();
+      renderResults(data);
+    } catch (err) {
+      statusMsg.textContent = `Prediction failed: ${err.message}`;
+      statusMsg.classList.add('show');
+    } finally {
+      predictBtn.disabled = false;
+      predictBtn.classList.remove('loading');
+    }
+  });
+
+  function renderResults(data) {
+    const labels = data.grain_distribution.map(d => d.diameter_mm);
+    const values = data.grain_distribution.map(d => d.percent);
+
+    resultsTableBody.innerHTML = data.grain_distribution
+      .map(d => `<tr><td>${d.diameter_mm}</td><td class="num">${d.percent.toFixed(2)}%</td></tr>`)
+      .join('');
+
+    if (chartInstance) chartInstance.destroy();
+    const ctx = document.getElementById('curveChart').getContext('2d');
+    chartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          data: values,
+          borderColor: '#b2481f',
+          backgroundColor: 'rgba(178,72,31,0.10)',
+          fill: true,
+          tension: 0.25,
+          pointRadius: 3,
+          pointBackgroundColor: '#b2481f',
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: '#ece8de' }, ticks: { color: '#6c675a', font: { family: 'IBM Plex Mono', size: 10 } } },
+          y: { min: 0, max: 100, grid: { color: '#ece8de' }, ticks: { color: '#6c675a', font: { family: 'IBM Plex Mono', size: 10 } } }
         }
-    </script>
+      }
+    });
+
+    gradcamOriginal.src = previewImg.src;
+    gradcamOverlay.src = data.gradcam_image;
+
+    resultsSection.classList.add('show');
+    resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+</script>
+
 </body>
 </html>
